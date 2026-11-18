@@ -85,7 +85,7 @@ INSTALL_REQUIRES = [
     "django-formtools==2.5.1",  # form wizards etc
     "django-picklefield==3.0.1",  # NO LONGER USED - dangerous to use pickle - but kept for migrations  # noqa: E501
     # "django-silk==4.0.1",  # Django profiler
-    "djangorestframework==3.17.2",  # Anonymisation API support
+    "djangorestframework==3.18.2",  # Anonymisation API support
     "django-sslserver==0.22",  # SSL development server for Django
     "django-tables2==2.7.5",  # Support for HTML tables within Django templates
     "drf-spectacular==0.27.2",  # Open API Schema and documentation
@@ -98,15 +98,16 @@ INSTALL_REQUIRES = [
     "gutenbergpy==0.3.4",  # Project Gutenberg API
     "jsonlines==3.0.0",  # JSON Lines format
     "kombu==5.3.7",  # AMQP library for Celery; requires VC++ under Windows
-    "mako==1.3.12",  # templates with Python in
+    "mako==1.4.3",  # templates with Python in
     "MarkupSafe==2.0.1",  # for HTML escaping
     # mmh3 requires VC++
     "mmh3==2.5.1",  # MurmurHash, for fast non-cryptographic hashing; optionally used by cardinal_pythonlib; requires VC++ under Windows?  # noqa: E501
-    "numba==0.60.0",  # just-in-time compilation of functions
+    "numba==0.68.0",  # just-in-time compilation of functions
     "numpy==1.26.4",  # numerical work
     "openpyxl==3.0.7",  # read Excel (slower?)
     "ordered-set==4.1.0",  # ordered sets; search for ordered_set
-    "pendulum==2.1.2",  # dates/times
+    "pandas==2.3.3",  # freeze dependency; 2.1.0 not installing cleanly under Ubuntu 24.04  # noqa: E501
+    "pendulum==3.3.0",  # dates/times
     "Pillow==13.0.0",  # image processing; import as PIL (Python Imaging Library)  # noqa: E501
     "pdfkit==0.6.1",  # interface to wkhtmltopdf
     "prettytable==3.2.0",  # pretty formating of text-based tables
@@ -115,11 +116,11 @@ INSTALL_REQUIRES = [
     "pyexcel-xlsx==0.6.0",  # for writing XLSX files (using openpyxl)
     "pygments==2.20.0",  # syntax highlighting
     "pyparsing==2.4.7",  # generic grammar parser
-    "pypdf==6.20.0",  # create PDF files
-    "python-dateutil==2.8.1",  # [pin exact version from cardinal_pythonlib]
+    "pypdf==6.21.4",  # create PDF files
+    "python-dateutil==2.8.2",  # [pin exact version from cardinal_pythonlib]
     # "python-docx==0.8.10",  # needs lxml, which has Visual C++ dependencies under Windows  # noqa: E501
     # ... https://python-docx.readthedocs.org/en/latest/user/install.html
-    "regex==2025.9.1",  # better regexes (cf. re)
+    "regex==2026.9.29",  # better regexes (cf. re)
     "rich-argparse==0.5.0",  # colourful help
     "semantic_version==2.8.5",  # semantic versioning; better than semver
     "sortedcontainers==2.2.2",  # for SortedSet
@@ -138,7 +139,7 @@ INSTALL_REQUIRES = [
     "pyramid_tm==2.4",  # Pyramid transaction management
     "redis==4.5.4",  # interface to Redis in-memory key-value database
     "requests==2.33.0",  # HTTP requests
-    "tornado==6.5.9",  # web framework
+    "tornado==6.6",  # web framework
     "transaction==3.0.0",  # generic transaction management
     "urllib3==2.8.0",  # used by requests
     "waitress==3.0.1",  # pure-Python WSGI server
@@ -146,11 +147,11 @@ INSTALL_REQUIRES = [
     # -------------------------------------------------------------------------
     # For development only:
     # -------------------------------------------------------------------------
-    "black==26.3.1",  # auto code formatter, keep in sync with .pre-commit-config.yaml  # noqa: E501
+    "black==26.10.1",  # auto code formatter, keep in sync with .pre-commit-config.yaml  # noqa: E501
     "factory_boy==3.3.0",  # easier test data creation
     "faker==13.3.1",  # test data creation
     "faker-file[common]==0.17.13",  # test file creation
-    "flake8==5.0.4",  # code checks, keep in sync with .pre-commit-config.yaml
+    "flake8==6.1.0",  # code checks, keep in sync with .pre-commit-config.yaml
     "docutils==0.19",
     "mistune==3.3.3",
     "paramiko==5.0.0",  # Python implementation of the SSHv2 protocol, required by faker-file  # noqa: E501
@@ -219,9 +220,14 @@ setup(
         "Operating System :: OS Independent",
         "Programming Language :: Python :: 3",
         "Programming Language :: Python :: 3.11",
+        "Programming Language :: Python :: 3.12",
+        "Programming Language :: Python :: 3.13",
+        "Programming Language :: Python :: 3.14",
         "Programming Language :: Python :: 3 :: Only",
-        "Topic :: System :: Hardware",
-        "Topic :: System :: Networking",
+        "Topic :: Database :: Front-Ends",
+        "Topic :: Scientific/Engineering :: Bio-Informatics",
+        "Topic :: Scientific/Engineering :: Information Analysis",
+        "Topic :: Scientific/Engineering :: Medical Science Apps.",
     ],
     keywords="anonymisation",
     packages=find_packages(),
