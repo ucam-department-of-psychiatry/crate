@@ -65,7 +65,7 @@ with open(os.path.join(THIS_DIR, "README.rst"), encoding="utf-8") as f:
 
 # Package dependencies
 INSTALL_REQUIRES = [
-    "accelerate==1.16.0",  # GPU acceleration for LLMs
+    "accelerate==1.16.0",  # GPU acceleration (LLMs)
     "amqp==5.3.1",  # amqp is used by Celery
     "appdirs==1.4.4",  # where to store some temporary data
     "arrow==0.15.7",  # [pin exact version from cardinal_pythonlib]
@@ -130,8 +130,8 @@ INSTALL_REQUIRES = [
     "tinycss2==1.5.1",  # Weasyprint dependency
     "tinyhtml5==2.1.0",  # Weasyprint dependency
     "tomli==2.5.0",  # TOML parser
-    "torch==2.15.0",  # PyTorch, for neural networks via CUDA
-    "transformers==5.26.0",  # Hugging Face's Transformers, for LLMs
+    "torch==2.15.0",  # PyTorch, for neural networks via CUDA (LLMs)
+    "transformers==5.26.0",  # Hugging Face's Transformers (LLMs)
     "unidecode==1.1.1",  # for removing accents
     "weasyprint==70.0",  # HTML to PDF
     "webencodings==0.5.1",  # Weasyprint dependency
