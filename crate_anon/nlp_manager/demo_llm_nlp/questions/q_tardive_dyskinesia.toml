@@ -1,0 +1,175 @@
+
+# =============================================================================
+# Tardive dyskinesia
+# =============================================================================
+# - Prompt engineering for LLMs in general: https://www.promptingguide.ai/
+# - Jev guide: https://docs.typesafe.ai/primitives;
+#   https://docs.typesafe.ai/concepts/how-to-build-with-system-one.
+#
+# In brief:
+# - The Jev models need "instructions" and "criteria" (as well as
+#   "type"). But "instructions" can be text or a JSON array, e.g. with elements
+#   like "question" and "focus" (none of these are fixed).
+# - Using markdown for headings is typical for LLM prompts, e.g.
+#       # Main heading
+#       ## Subheading
+# - Within a multi-line TOML string, end lines with "\" to avoid introducing
+#   extra newlines. It's basically a paragraph continuation marker.
+#   See https://toml.io/en/v1.1.0. This is not entirely cosmetic.
+
+# -----------------------------------------------------------------------------
+# Basic beginning -- poor performance
+# -----------------------------------------------------------------------------
+
+[tardive_dyskinesia_v1]
+
+type = "noul"
+instructions = "Is tardive dyskinesia reported?"
+
+[tardive_dyskinesia_v1.criteria]
+
+true = """
+Tardive dyskinesia is reported or affirmed, or a movement disorder of
+tongue or face is reported without a clear diagnosis.
+"""
+false = """
+There is no explicit mention of tardive dyskinesia, and no mention of
+tongue or face movements without providing a diagnosis that is not
+tardive dyskinesia.
+"""
+
+# -----------------------------------------------------------------------------
+# A step up
+# -----------------------------------------------------------------------------
+
+[tardive_dyskinesia_v2]
+
+model = "autotrust/GEV-26B-Decide"
+type = "noul"
+instructions = """
+# Tardive dyskinesia classifier
+
+## Question
+
+Does the patient have, or has the patient ever had, tardive dyskinesia?
+
+## Context
+
+The document to be classified is a de-identified piece of text from a note or
+letter, taken from an electronic health record system of a UK National Health
+Service Trust. Most such documents are written by clinicians working for that
+Trust. A few may be written by external professionals, such as health
+professionals referring into the Trust, and a very few may be written by
+patients or carers.
+
+## De-identification process
+
+- Patient identifying details should have been replaced with "[XXX]" or
+  "[__PPP__]".
+
+- Identifying details of third parties (such as family members) are typically
+  replaced with "[QQQ]" or "[YYY]" or "[__TTT__]".
+
+- References to information that might identify someone generically
+  are typically replaced with "[ZZZ]" or "[~~~]", but those markers do not
+  necessarily distinguish the patient clearly from other people (e.g.
+  institutional postcodes or telephone numbers also might be replaced with
+  these markers).
+
+## References to the clinician
+
+If not otherwise specified, any first-person pronoun references (e.g.
+"I think...") probably refer to a clinician.
+
+## References to the patient
+
+The patient may be referred to via a de-identification marker, or generically
+as the "patient", "patient", "service user", or "pt" (particularly in
+short-form notes).
+
+If a person is being referred in the third person ("he says...", "she tells
+me..."), with no explicit indication as to who they are, then that
+third-person reference is usually to the patient. If the patient identifies
+as non-binary, or the clinician is unsure, the singular patient may be
+referred to via a third-person plural pronoun (e.g. "they report...").
+Sometimes other non-binary neo-pronouns may be used.
+
+## References to other people
+
+Sometimes, third-party references may be to a family member, a carer, a
+friend, another member of staff, etc.
+
+## Tardive dyskinesia
+
+Tardive dyskinesia is a movement disorder typically caused by long-term
+exposure to antipsychotic medications, particularly first-generation or
+"typical" antipsychotics. Most commonly, it appears as abnormal writhing
+movements of the face or tongue (orofacial movements). If abbreviated, it is
+normally abbreviated to "TD".
+
+Tardive dyskinesia might be referred to explicitly, or its symptoms might be
+described without it being named.
+
+## Permitted information
+
+Use only the information in the text provided. Do not assume the presence of
+tardive dyskinesia based on psychiatric diagnosis, or medication exposure, or
+any other information; use only explicit mentions.
+
+## Threshold
+
+Include suspected as well as confirmed tardive dyskinesia.
+"""
+
+[tardive_dyskinesia_v2.criteria]
+
+true = """
+Tardive dyskinesia is reported or affirmed, or described as being suspected;
+or a movement disorder of the tongue or face is reported without a clear
+diagnosis.
+
+Examples:
+- Patient has tardive dyskinesia.
+- Orofacial dyskinesia noted.
+- [XXX] has had TD for 5 years.
+- Abnormal tongue movements noted.
+- On examination, writhing facial movements observed.
+- O/e tardive dyskinesia.
+- Patient has been diagnosed with tardive dyskinesia.
+- Abnormal orofacial movements; I suspect she has TD.
+- As well as parkinsonism, he has signs of early tardive dyskinesia.
+"""
+
+false = """
+There is no explicit mention of tardive dyskinesia, and no mention of
+tongue or face movements without providing a diagnosis that is not
+tardive dyskinesia; or tardive dyskinesia is explicitly negated; or relevant
+abnormal movements are negated; or TD is mentioned as a potential future risk;
+or TD is mentioned about another person.
+
+Examples:
+- No signs of tardive dyskinesia.
+- O/e no dyskinesia.
+- Risk of tardive dyskinesia with long-term use discussed.
+- Has never had symptoms of tardive dyskinesia.
+- No abnormal movements noted.
+- Patient has been on antipsychotics for years, but no TD reported.
+- His friend developed TD and he is worried about this possibility.
+- This is not TD, but he has akathisia.
+"""
+
+[tardive_dyskinesia_v2.filters.include]
+
+regex = [
+    '\b anti-?psychotic',
+    '\b bradykine[sia|tic]',
+    '\b dyskine[sia|tic]',
+    '\b fac[e|ial]',
+    '\b involuntary',
+    '\b tardive',
+    '\b movement',
+    '\b parkinson',
+    '\b rigid',
+    '\b tremor',
+    '\b writh[e|ing]',
+]

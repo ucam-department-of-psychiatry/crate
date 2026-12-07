@@ -29,6 +29,7 @@ Natural language processing (NLP)
     test_nlp.rst
     run_nlp.rst
     crate_python_regex.rst
+    crate_llm_nlp.rst
     gate.rst
     medex.rst
     nlprp.rst
