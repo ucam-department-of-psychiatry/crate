@@ -43,7 +43,7 @@ TO DO
 
   - Tables by classifier, according to the type/options available, e.g.
 
-    .. code-block:
+    .. code-block:: none
 
         hopelessness
             noul
@@ -55,9 +55,9 @@ TO DO
     REASONABLE OR BEST? At least good from the researcher perspective. But
     fiddly column name management.
 
-  - tables by classifier, with predefined structure according to type, e.g.
+  - Tables by classifier, with predefined structure according to type, e.g.
 
-    .. code-block:
+    .. code-block:: none
 
         hopelessness
             version, noul
@@ -69,9 +69,9 @@ TO DO
     GOOD OR BEST? Has core values for researchers (noul, choice/confidence,
     score/confidence) but keeps a constant table structure.
 
-  - blended by classifier, separated by type, e.g.
+  - Blended by classifier, separated by type, e.g.
 
-    .. code-block:
+    .. code-block:: none
 
         nlp_output_noul
             classifier_name, version, noul
@@ -82,9 +82,9 @@ TO DO
 
     Likely BAD for researchers.
 
-  - tables by classifier, otherwise common structure, e.g.
+  - Tables by classifier, otherwise common structure, e.g.
 
-    .. code-block:
+    .. code-block:: none
 
         hopelessness
             version, model_results_mush
@@ -95,9 +95,9 @@ TO DO
 
     Definitely BAD for researchers.
 
-  - or even
+  - Or even
 
-    .. code-block:
+    .. code-block:: none
 
         nlp_output
             classifier_name, version, model_results_mush
@@ -113,11 +113,13 @@ TO DO
   and run a set of questions over them, producing output for inspection. This
   should be fine for CPU use, although if a suitable GPU is available, great.
 
-  Is there a **length check** problem? I once saw this, with CPU-based
-  GEV-26B-Decide: *"[transformers] Token indices sequence length is longer than
-  the specified maximum sequence length for this model (698 > 512). Running
-  this sequence through the model will result in indexing errors"*. And when
-  that happened, performance dropped to garbage.
+- **Validation examples for self-checking?**
+
+  Should the TOML incorporate examples of pre-classified text? The reason for
+  considering this is that some subtle things can wreck performance (see below
+  re tokenizer length limits). If we allowed the user to define some examples
+  and probability thresholds (e.g. for binary tasks 0.01 < p < 0.99), then a
+  self-test command could check that nothing untoward has happened.
 
 - **Output validation by researchers.**
 
@@ -140,15 +142,21 @@ TO DO
 - Consideration around parallelisation, particularly in a multi-GPU
   environment. Is this most straightforward as "one GPU per process"?
 
+
 Overview
 -------------------------------------------------------------------------------
 
 CRATE supports natural language processing (NLP) via large language models
-(LLMs). Specifically, CRATE supports "decision model". A decision model is an
+(LLMs). Specifically, CRATE supports "decision models". A decision model is an
 LLM_ customised to make specific decisions and return a specific output format.
 They are typically more efficient, and provide usefully constrained output,
-compared to more conventional "generative models" (which produces text that
+compared to more conventional "generative models" (which produce text that
 may embody a decision if so instructed).
+
+Currently, the LLMs are run locally, on your institution's own computers. This
+requires a machine capable of running them at sufficient speed, which may be
+expensive, but beyond that point, running costs are typically much lower, and
+more importantly you have full control over where your data goes.
 
 From a researcher's point of view, the process of creating NLP tools works like
 this:
@@ -170,28 +178,56 @@ this:
     options. Confidence is 1 when only one option has probability 1, and 0 when
     all options have equal probability.
 
-  - **Scored** ("score"), e.g. "Rate the severity of this patient's anxiety on
-    a scale of 1 to 5," where you have defined scale meanings.
+  - **Scored** ("score"), e.g. "Rate the se9704138040542603 of this patient's anxiety on
+    a scale of 0 to 4," where you have defined the meanings of items on the
+    scale.
 
     This will produce a probability for each scored option, a confidence, and
-    a weighted score representing an "overall" decision.
+    a weighted score representing an "overall" scoring decision.
 
 - You write your instructions to the LLM in a configuration file. This may
   include examples of text, but those should be examples that you invent
-  yourself (e.g. based on clinical experience); as a result, the configuration
-  file is both self-contained and publishable, containing no data relating to
+  yourself (e.g. based on clinical experience). That makes the configuration
+  file both self-contained and publishable, containing no data relating to
   real patients.
 
 - As part of this, you also pick an actual pre-trained LLM. This is a trade-off
-  of language performance, speed, and your size. You can test LLMs on a
-  computer with only a CPU_ (or several), but real-world use of LLMs requires a
-  GPU_ (or several) with sufficient VRAM_ to hold the model. (GPUs typically
-  provide a speedup of 10- to 100-fold over CPUs.)
+  of decision performance, speed, and size.
+  
+  You can test LLMs on a computer with only a CPU_ (or several), but real-world
+  use of LLMs requires a GPU_ (or several) with sufficient VRAM_ to hold the
+  model. (GPUs typically provide a speedup of 10- to 100-fold over CPUs.)
 
 - It is extremely inefficient to pass very large quantities of text through
-  LLMs, where they may be irrelevant. Therefore, CRATE supports pre-filtering;
-  you define text terms that are required (or, must be absent) for a given
-  piece of text to get passed to the LLM.
+  LLMs where the text may be irrelevant to a particular decision. Therefore,
+  CRATE supports pre-filtering; you define text patterns that are required (or,
+  must be absent) for a given piece of text to get passed to the LLM.
+
+
+System prerequisites for GPU work
+-------------------------------------------------------------------------------
+
+To use a CPU_, you should need no special requirements beyond CRATE. However,
+to use a GPU_, you or your system administrator will need to pre-configure the
+system. Under Ubuntu Linux, the core elements are:
+
+- The ``nvidia-smi`` tool, which comes with the ``nvidia`` driver packages in
+  Ubuntu.
+
+- CUDA_, of a version at least as high as that used to build the version of
+  PyTorch installed by CRATE (as of Dec 2026, that means at least version 13.2,
+  but higher versions are fine).  This can be downloaded from
+  https://developer.nvidia.com/cuda-downloads.
+
+- ``nvcc``, the Nvidia CUDA Compiler, of a version at least as high as that
+  used to build PyTorch.
+
+There are some optional Python packages that may speed up performance,
+depending on the LLM, including
+
+- ``causal_conv1d``
+- ``flash-linear-attention``
+
 
 Choosing a model
 -------------------------------------------------------------------------------
@@ -199,13 +235,14 @@ Choosing a model
 While it is in theory possible to train your own LLM (a "foundation_" model),
 that is wildly impractical for most users. It is also possible to take a
 pre-trained LLM and train it further on local data. However, the premise of the
-models here is that they are fully pre-trained, except for the dynamic setup
-that you do by feeding it the right set of prompts -- and feeding in the
-correct prompts (instructions) is all the customisation that you need to
-perform well, if the LLM is sophisticated enough. So the objective here is to
-choose a pre-trained model that is good enough for your purposes.
+system used here is that the relevant LLMs are public and fully pre-trained,
+except for the dynamic setup that you do by feeding it the right set of prompts
+-- and feeding in the correct prompts (instructions) is all the customisation
+that you need to perform well, if the LLM is sophisticated enough. So the
+objective here is to choose a pre-trained model that is good enough for your
+purposes.
 
-Models have various internal architectures. Some technical background is at
+LLMs have various internal architectures. Some technical background is at
 https://docs.typesafe.ai/concepts/system-one. The terms "System 1" and "System
 2", when used in this context, refer to Kahneman_'s fast-automatic and
 slow-deliberative modes of thought, respectively, roughly equivalent to
@@ -217,8 +254,8 @@ The prototypical decision model was Jev_, released in Sep 2026. As of Dec 2026,
 one good candidate is ``autotrust/GEV-26B-Decide`` (released Oct 2026), whose
 description in the Hugging Face database is
 https://huggingface.co/autotrust/GEV-26B-Decide. It implements "adaptive
-thinking", i.e. System 1 always, then System 2 if the leading probability is
-below a threshold.
+thinking", i.e. System 1 first, then System 2 if the leading probability is
+below a threshold, to improve the estimate.
 
 The "B" in a model's name indicates the number of parameters, in billions;
 for example, GEV-26B-Decide has 26 billion parameters.
@@ -227,10 +264,12 @@ For a model to work with CRATE, it needs to be compatible with the
 DecisionPipeline_ in Transformers_. This pipeline also produces constant output
 for constant input, unlike the typical mode of use for generative LLMs (which
 incorporate randomness via "temperature" and can give different answers at
-different times).
+different times for the same input). You should be able to verify that for
+yourself. In that sense, the model is behaving deterministically.
 
 Some models have versions that are cut down, either by using fewer parameters,
 or by using less accurate arithmetic (e.g. 4-bit floating point values).
+
 
 Defining questions via configuration files
 -------------------------------------------------------------------------------
@@ -239,21 +278,20 @@ CRATE uses "questions" defined in TOML_ files.
 
 Each question is a top-level section in the TOML file. You can have more than
 one question in a file, grouping them as you choose, or you can keep them
-separate, as you prefer. If you are publishing your instructions for
-reproducibility, a single file for your question(s) may be a useful unit of
-publication.
+separate. If you are publishing your question(s) for reproducibility, a single
+file for your question(s) may be a useful unit of publication.
 
 Examples
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~
 
 We will illustrate the options using a few fictional questions, then describe
 the options.
 
 .. code-block:: toml
 
-    # -----------------------------------------------------------------------------
+    # -------------------------------------------------------------------------
     # NOUL (BINARY): A symptom detector.
-    # -----------------------------------------------------------------------------
+    # -------------------------------------------------------------------------
     # This is an exceptionally basic skeleton of a "noul" (binary) task.
     # It is not a real-world example.
 
@@ -437,13 +475,14 @@ and LLMs do not ignore whitespace entirely, but this seems unnecessary and it's
 easier to write paragraphs without worrying about this.
 
 Options
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~
 
 - ``model``
 
   Specify the tag for the pre-trained LLM that you want to use. It is highly
   recommended that you do so, for consistency. You would only not specify it if
-  you want to test the same question on a range of LLMs, before picking one.
+  you want to test the same question on a range of LLMs, before picking one
+  (and CRATE has a debugging option to override the model).
 
 - ``type``
 
@@ -454,8 +493,8 @@ Options
   The LLM needs this. Text (or a dictionary object) expressing your question.
 
   Within LLM prompts, Markdown_ is a traditional and simple formatting language
-  for expressing structure like headings (as shown in the extended example
-  above).
+  for expressing basic structure, like headings (as shown in the extended
+  example above).
 
 - ``criteria``
 
@@ -463,18 +502,22 @@ Options
   for different options, as shown above.
 
   For binary tasks, specify criteria named ``true`` and ``false``. For
-  classification tasks, specify criteria for each option. For scoring tasks,
-  specify the criteria as an ordered list of options; these will be mapped to
-  the scores 0, 1, 2, etc.
+  classification tasks, specify criteria for each option; the names you give
+  define the options. For scoring tasks, specify the criteria as an ordered
+  list of options; these will be mapped to the scores 0, 1, 2, etc.
 
 - ``filters.include`` and ``filters.exclude``
 
-  Optional filters to apply to the text, to decide whether it should be sent to
-  the LLM for this question. If no filters are specified, the text will be sent
-  to the LLM. If you specify ``filters.include``, only text that matches these
-  filters will be used. If you specify ``filters.exclude`` (which is much less
-  common and possibly not sensible), only text that does NOT pass these filters
-  will be used.
+  Remember that LLMs are slow and resource-intensive. It is better only to ask
+  them to analyse text that is plausible relevant. Filters allow you to
+  restrict the text.
+
+  These sections allow you to define optional filters to apply to the text, to
+  decide whether it should be sent to the LLM for this question. If no filters
+  are specified, the text will be sent to the LLM. If you specify
+  ``filters.include``, only text that matches these filters will be used. If
+  you specify ``filters.exclude`` (which is much less common and possibly not
+  sensible), only text that does NOT pass these filters will be used.
 
   Each filter section can take one or more of the following ways of specifying
   text patterns (and for each way, you can specify a single string or a list
@@ -483,45 +526,47 @@ Options
   - ``literal``
 
     A literal pattern to match, anywhere in the source document. For example,
-    "here" would match "here", "hereafter", "The stratosphere contains very
+    "here" would match "here", "hereafter", and "The stratosphere contains very
     little water vapour".
 
   - ``literal_at_word_boundaries``
 
     A literal pattern to match, anywhere in the source document, but it must
     start and end at a word boundary. For example, "here" would match "here" or
-    "Please come here, Dr Stephens."
+    "Please come here, Dr Stephens", but not "hereafter".
 
   - ``sql_like``
 
-    A pattern that mimics what you'd use in a standard SQL_ query such as
-    ``SELECT textfield FROM sometable WHERE textfield LIKE '%mood%'``.
-    Like SQL, it is applied to the whole text -- so "mood" will match only
-    a text field that is exactly "mood", and you probably want "%mood%" in this
-    circumstance. It supports this syntax (which is broadly ANSI SQL-92 plus
-    T-SQL_):
+    A pattern that mimics what you'd use in a standard SQL_ ``LIKE`` query
+    clause, such as ``SELECT textfield FROM sometable WHERE textfield LIKE
+    '%mood%'``. Like SQL, it is applied to the whole text -- so "mood" will
+    match only a text field that is exactly "mood", and you probably want
+    "%mood%" in this circumstance. It supports this syntax (which is broadly
+    ANSI SQL-92_ plus T-SQL_):
     
     - ``%`` match any sequence of characters (including newlines)
     - ``_`` match any single characters (including newlines)
     - ``[...]`` matches a single character in a list or range (e.g. ``[a-f]``,
       ``[0-9]``).
     - ``[^...]`` matches a single character NOT in the list or range.
-    - ``[%]``, ``[_]``, ``[[]'`, ``[]]`` escape wildcards as literals.
+    - ``[%]``, ``[_]``, ``[[]``, ``[]]`` escape wildcards as literals.
 
   - ``regex``
 
-    A string used as a Python regular expression (regex), to be matched
-    anywhere in the input text (via the ``search()`` method).
+    A string used as a Python regular expression (regex_), to be matched
+    anywhere in the input text (via the ``search()`` method). Regular
+    expressions are extremely powerful, but a bit cryptic.
 
     Beware: if you use regular expressions, make sure to use single quotes
-    (TOML literal strings) to cope with regex escape characters like backslashes.
+    (TOML literal strings) to cope with regex escape characters like
+    backslashes.
 
   If you specify more than one pattern in a filter section, the whole filter
   behaves as if they are all joined with logical OR (i.e. a filter with
   elements A, B, C will match if the input text matches A or B or C).
 
 Writing prompts ("prompt engineering")
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Prompt engineering is the engineering of prompts, not engineering done quickly.
 It is an art, but one that is readily learned. The best way is to look at
@@ -541,6 +586,7 @@ Examples of the use of Jev_ in medicine and beyond include:
 - Platformization (2026), "101 Real-World Examples of How to Use Jev",
   https://hackernoon.com/101-real-world-examples-of-how-to-use-jev.
 
+
 Hints and warnings
 -------------------------------------------------------------------------------
 
@@ -559,7 +605,7 @@ Hints and warnings
   (A tokenizer_ is a component that converts text to numbers. Models use
   numbers.)
 
-- **Monitoring VRAM.** On NVidia GPU devices, use the ``nvidia-smi`` tool.
+- **Monitoring VRAM.** On Nvidia GPU devices, use the ``nvidia-smi`` tool.
 
 
 
@@ -567,6 +613,7 @@ Hints and warnings
 .. _AUROC: https://en.wikipedia.org/wiki/Receiver_operating_characteristic
 .. _ChatGPT: https://chatgpt.com/
 .. _CPU: https://en.wikipedia.org/wiki/Central_processing_unit
+.. _CUDA: https://en.wikipedia.org/wiki/CUDA
 .. _DecisionPipeline: https://huggingface.co/blog/decision
 .. _foundation: https://en.wikipedia.org/wiki/Foundation_model
 .. _GPU: https://en.wikipedia.org/wiki/Graphics_processing_unit
@@ -575,7 +622,9 @@ Hints and warnings
 .. _LLM: https://en.wikipedia.org/wiki/Large_language_model
 .. _Markdown: https://en.wikipedia.org/wiki/Markdown
 .. _NLP: https://en.wikipedia.org/wiki/Natural_language_processing
+.. _regex: https://en.wikipedia.org/wiki/Regular_expression
 .. _SQL: https://en.wikipedia.org/wiki/SQL
+.. _SQL-92: https://en.wikipedia.org/wiki/SQL-92
 .. _tokenizer: https://en.wikipedia.org/wiki/Large_language_model#Tokenization
 .. _TOML: https://toml.io/en/
 .. _Transformers: https://huggingface.co/docs/transformers/en/index
