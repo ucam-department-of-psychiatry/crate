@@ -479,17 +479,31 @@ Options
 
 - ``model``
 
+  (Optional but highly recommended.)
+  
   Specify the tag for the pre-trained LLM that you want to use. It is highly
   recommended that you do so, for consistency. You would only not specify it if
   you want to test the same question on a range of LLMs, before picking one
   (and CRATE has a debugging option to override the model).
 
+- ``tokenizer``
+
+  (Optional.)
+  
+  Specify the pre-trained tokenizer to use. Note that the wrong tokenizer can
+  wreck performance of the LLM. The default is to use the name of the model to
+  fetch the appropriate tokenizer.
+
 - ``type``
 
+  (Required.)
+  
   The LLM needs this. One of: ``noul``, ``choice``, ``score``.
 
 - ``instructions``
 
+  (Required.)
+  
   The LLM needs this. Text (or a dictionary object) expressing your question.
 
   Within LLM prompts, Markdown_ is a traditional and simple formatting language
@@ -497,6 +511,8 @@ Options
   example above).
 
 - ``criteria``
+
+  (Optional but recommended.)
 
   Optional, but most questions are improved by specifying criteria explicitly
   for different options, as shown above.
@@ -507,6 +523,8 @@ Options
   list of options; these will be mapped to the scores 0, 1, 2, etc.
 
 - ``filters.include`` and ``filters.exclude``
+
+  (Optional; ``filters.include`` is recommended.)
 
   Remember that LLMs are slow and resource-intensive. It is better only to ask
   them to analyse text that is plausible relevant. Filters allow you to
@@ -599,11 +617,10 @@ Hints and warnings
     through the model will result in indexing errors
 
   then the inputs to the model are too long for the tokenizer in use. This may
-  reduce the model's performance to garbage. Try an alternative tokenizer
-  approach.
+  reduce the model's performance to garbage. Try an alternative tokenizer.
 
-  (A tokenizer_ is a component that converts text to numbers. Models use
-  numbers.)
+  (A tokenizer_ is a component that converts text to numbers. LLMs use numbers
+  internally.)
 
 - **Monitoring VRAM.** On Nvidia GPU devices, use the ``nvidia-smi`` tool.
 

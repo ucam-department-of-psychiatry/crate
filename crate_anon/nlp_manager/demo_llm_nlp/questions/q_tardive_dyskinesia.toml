@@ -64,17 +64,15 @@ patients or carers.
 
 ## De-identification process
 
-- Patient identifying details should have been replaced with "[XXX]" or
-  "[__PPP__]".
+- Patient identifying details should have been replaced with "[XXX]".
 
-- Identifying details of third parties (such as family members) are typically
-  replaced with "[QQQ]" or "[YYY]" or "[__TTT__]".
+- Identifying details of third parties (such as family members) should have
+  been replaced with "[QQQ]".
 
-- References to information that might identify someone generically
-  are typically replaced with "[ZZZ]" or "[~~~]", but those markers do not
-  necessarily distinguish the patient clearly from other people (e.g.
-  institutional postcodes or telephone numbers also might be replaced with
-  these markers).
+- References to information that might identify someone generically may have
+  been replaced with "[~~~]", but those markers do not necessarily distinguish
+  the patient clearly from other people (e.g. institutional postcodes or
+  telephone numbers also might be replaced with these markers).
 
 ## References to the clinician
 

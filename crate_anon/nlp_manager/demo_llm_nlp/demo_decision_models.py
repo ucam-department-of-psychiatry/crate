@@ -41,7 +41,7 @@ from typing import Any, Generator, Optional, TextIO
 from cardinal_pythonlib.datetimefunc import get_now_utc_pendulum
 import regex
 import tomli
-from transformers import DecisionPipeline, pipeline
+from transformers import AutoTokenizer, DecisionPipeline, pipeline
 
 from crate_anon.common.regex_helpers import (
     at_wb_start_end,
@@ -77,6 +77,7 @@ class QuestionKeys:
     FILTERS = "filters"
     # Model choice:
     MODEL = "model"
+    TOKENIZER = "tokenizer"
     # Actual LLM instructions:
     TYPE = "type"
     INSTRUCTIONS = "instructions"
@@ -134,6 +135,8 @@ class MetadataKeys:
     """
 
     INPUT_FILENAME = "input_filename"
+    TOKENIZER = "tokenizer"
+    LLM_NAME = "llm_name"
     LLM_START_TIME_UTC = "llm_start_time_utc"
     LLM_TIME_TAKEN_S = "llm_time_taken_s"
     QUESTION_FILTERS = "question_filters"
@@ -394,7 +397,7 @@ def get_full_regex(filterdict: dict[str, Any]) -> str:
 
 def load_questions(q_filename: list[str]) -> dict[str, Any]:
     """
-    Load questions from TOML files.
+    Load questions from one or more TOML files.
     """
     # Load them
     questions = {}
@@ -475,9 +478,45 @@ def get_model_name(questions: dict[str, Any], default_model: str) -> str:
             "Re-run with only compatible questions together."
         )
     elif len(q_models) == 0:
+        log.info("Questions do not specify a model; using default.")
         return default_model
     else:
         return q_models.pop()
+
+
+def get_tokenizer_name(
+    questions: dict[str, Any], default_tokenizer: str, model_in_use: str
+) -> str:
+    """
+    Decide on a specific tokenizer. All questions must agree or not suggest a
+    tokenizer. If and only if none suggest a tokenizer, the default is used,
+    which is the manually specified tokenizer (if there is one) or the
+    tokenizer associated with the model in use (a sensible choice).
+    """
+    q_tokenizers = set(
+        question.get(QuestionKeys.TOKENIZER) for question in questions.values()
+    )
+    q_tokenizers.discard(None)
+    if len(q_tokenizers) > 1:
+        raise ValueError(
+            f"The questions require more than one tokenizer: {q_tokenizers}. "
+            "Re-run with only compatible questions together."
+        )
+    elif len(q_tokenizers) == 0:
+        if default_tokenizer:
+            log.info(
+                "Questions do not specify a tokenizer; using command-line "
+                "choice for tokenizer."
+            )
+            return default_tokenizer
+        else:
+            log.info(
+                "Questions do not specify a tokenizer; using model's "
+                "preference."
+            )
+            return model_in_use
+    else:
+        return q_tokenizers.pop()
 
 
 def gen_doc_text(
@@ -491,30 +530,31 @@ def gen_doc_text(
             yield infile.read(), fname
 
 
-def mk_decide(model_name: str, use_cpu: bool = False) -> DecisionPipeline:
+def mk_decide(
+    model_name: str, tokenizer_name: str = "", use_cpu: bool = False
+) -> DecisionPipeline:
     """
     Set up the LLM decision model.
+
+    Arguments:
+        model_name:
+            Name of pretrained LLM.
+        tokenizer_name:
+            Name of pretrained tokenizer. If left blank, the model name will be
+            used; this loads an appropriate tokenizer.
+        use_cpu:
+            Force the model onto the CPU (not GPU).
     """
-    # log.info("Creating tokenizer...")
-    #
-    # from transformers import AutoTokenizer
-    # fast_tokenizer = AutoTokenizer.from_pretrained(
-    #     "bert-base-uncased",
-    #     use_fast=True,
-    # )
+    tokenizer_name = tokenizer_name or model_name
+    log.info("Creating tokenizer: %s...", tokenizer_name)
+    tokenizer = AutoTokenizer.from_pretrained(tokenizer_name)
 
     log.info(f"Creating decision model: {model_name}...")
     kwargs = dict(
         model=model_name,
         trust_remote_code=True,
-        # tokenizer=fast_tokenizer,
+        tokenizer=tokenizer,
     )
-    # The trouble with specifying the tokenizer is that you can get this error:
-    #   [transformers] Token indices sequence length is longer than the
-    #   specified maximum sequence length for this model (698 > 512). Running
-    #   this sequence through the model will result in indexing errors
-    # And if that message appears, it is likely that the results reduce to
-    # garbage.
 
     if use_cpu:
         log.warning(
@@ -540,9 +580,25 @@ def classify(
     questions: dict,
     outfile: TextIO,
     decide: Optional[DecisionPipeline],
+    model_name: str = "",
+    tokenizer_name: str = "",
 ) -> None:
     """
     Iterate through pieces of text (documents) and make decisions about them.
+
+    Args:
+        txtgen:
+            Generator of (text, filename) pairs.
+        questions:
+            Our dictionary of questions.
+        outfile:
+            Output text stream to write.
+        decide:
+            Decision pipeline object.
+        model_name:
+            For metadata: name of our model.
+        tokenizer_name:
+            For metadata: name of our tokenizer.
     """
     results: list[dict[str, Any]] = []
     for text, input_filename in txtgen:
@@ -624,7 +680,14 @@ def classify(
                 t1 = get_now_utc_pendulum()
                 elapsed_sec = (t1 - t0).total_seconds()
             log.debug("... took %f s", elapsed_sec)
+
             # Complete the metadata and create the results object.
+            metadata[MetadataKeys.TOKENIZER] = tokenizer_name
+            # ... str(decide.tokenizer) is also possible, but quite verbose
+            # ... The tokenizer matters.
+            metadata[MetadataKeys.LLM_NAME] = model_name
+            # ... I have not found a way to get the model name back out of the
+            # "decide" object; str(decide) is extremely verbose.
             metadata[MetadataKeys.LLM_START_TIME_UTC] = t0.strftime(
                 DATEFORMAT_NOTZ_PRECISE
             )
@@ -646,35 +709,85 @@ def run_classification(
     doc_filenames: list[str],
     out_filename: str,
     default_model: str,
+    default_tokenizer: str = "",
     use_cpu: bool = False,
     debug_skip_llm: bool = False,
     debug_force_model: bool = False,
+    debug_force_tokenizer: bool = False,
 ) -> None:
     """
     Set up file processing and then call the classify function.
+
+    Args:
+        q_filenames
+            List of question TOML files.
+        doc_filenames
+            List of input text document filenames.
+        out_filename:
+            Filename to which to write output.
+        default_model:
+            Default to this LLM if no questions specify a model.
+        default_tokenizer:
+            Default to this tokenizer if no questions specify one (BUT you are
+            better off leaving this blank, which will select the tokenizer
+            associated with the chosen model).
+        use_cpu:
+            Force the LLM onto the CPU (not GPU).
+        debug_skip_llm:
+            Don't actually call the LLM.
+        debug_force_model:
+            Use default_model, regardless of what the questions want.
+        debug_force_tokenizer:
+            Use default_tokenizer, regardless of what the questions want.
     """
-    log.info("Question filenames (%d): %s", len(q_filenames), q_filenames)
-    log.info("Document filenames (%d): %s", len(doc_filenames), doc_filenames)
+    log.debug("Question filenames (%d): %s", len(q_filenames), q_filenames)
+    log.debug("Document filenames (%d): %s", len(doc_filenames), doc_filenames)
     log.info("Output filename: %s", out_filename)
+
     log.info("Loading questions...")
     questions = load_questions(q_filenames)
     log.info("%d questions loaded", len(questions))
+
     log.info("Setting up document generator...")
     txtgen = gen_doc_text(doc_filenames)
+
+    # Pick model
     model_name = get_model_name(questions, default_model)
     if debug_force_model and default_model != model_name:
         log.warning(
-            "- Forcing model to %s despite the questions' wishes",
+            "Forcing model to %s despite the questions' wishes",
             default_model,
         )
         model_name = default_model
+
+    # Pick tokenizer
+    tokenizer_name = get_tokenizer_name(
+        questions=questions,
+        default_tokenizer=default_tokenizer,
+        model_in_use=model_name,
+    )
+    if debug_force_tokenizer and default_tokenizer != tokenizer_name:
+        log.warning(
+            "Forcing tokenizer to %s despite the questions' wishes",
+            default_tokenizer,
+        )
+        tokenizer_name = default_tokenizer
+
+    # Create decision pipeline.
     if debug_skip_llm:
         decide = None
     else:
-        decide = mk_decide(model_name, use_cpu)
+        decide = mk_decide(model_name, tokenizer_name, use_cpu)
+
+    # Do the work.
     with open(out_filename, "w") as outfile:
         classify(
-            txtgen=txtgen, questions=questions, outfile=outfile, decide=decide
+            txtgen=txtgen,
+            questions=questions,
+            outfile=outfile,
+            decide=decide,
+            model_name=model_name,
+            tokenizer_name=tokenizer_name,
         )
 
 
@@ -714,6 +827,12 @@ def main() -> None:
         default="autotrust/GEV-26B-Decide",
     )
     parser.add_argument(
+        "--tokenizer",
+        help="Name of tokenizer, if all questions are agnostic and you wish "
+        "to override a sensible default choice.",
+        default="",
+    )
+    parser.add_argument(
         "--cpu",
         action="store_true",
         help="Force the LLM to use CPU, not GPU. Pick this to try models "
@@ -730,18 +849,31 @@ def main() -> None:
         help="Enforce the model from the --model parameter, regardless of "
         "what the questions want.",
     )
+    parser.add_argument(
+        "--debug_force_tokenizer",
+        action="store_true",
+        help="Enforce the tokenizer from the --tokenizer parameter, "
+        "regardless of what the questions want.",
+    )
+    parser.add_argument(
+        "--verbose",
+        action="store_true",
+        help="Be verbose.",
+    )
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.WARN)  # for other modules
-    log.setLevel(logging.DEBUG)  # for ours
+    log.setLevel(logging.DEBUG if args.verbose else logging.INFO)  # for ours
     run_classification(
         q_filenames=args.questions,
         doc_filenames=args.documents,
         out_filename=args.output,
         default_model=args.model,
+        default_tokenizer=args.tokenizer,
         use_cpu=args.cpu,
         debug_skip_llm=args.debug_skip_llm,
         debug_force_model=args.debug_force_model,
+        debug_force_tokenizer=args.debug_force_tokenizer,
     )
 
 

@@ -25,16 +25,16 @@ TDDOCFILES=(${DOC_DIR}/td*)
 # Just TD for a moment:
 # -----------------------------------------------------------------------------
 
-# JEV-9B is poor, regardless of careful prompt engineering. Not good enough.
-# Although: not actually as bad as I first thought; perhaps I had a tokenizer
-# problem.
+# JEV-9B is not amazing, regardless of careful prompt engineering -- but not
+# dreadful; its initial poor performance was a result of a bad tokenizer
+# choice.
 #
-# python "${PYFILE}" \
-#     --model autotrust/JEV-9B \
-#     --debug_force_model \
-#     --questions "${Q_DIR}/q_tardive_dyskinesia.toml" \
-#     --documents "${TDDOCFILES[@]}" \
-#     --output "${OUT_DIR}/output_td_JEV-9B.json"
+python "${PYFILE}" \
+    --model autotrust/JEV-9B \
+    --debug_force_model \
+    --questions "${Q_DIR}/q_tardive_dyskinesia.toml" \
+    --documents "${TDDOCFILES[@]}" \
+    --output "${OUT_DIR}/output_td_JEV-9B.json"
 
 # autotrust/GEV-26B-Decide-NVFP4 is much better than JEV-9B. However...
 
