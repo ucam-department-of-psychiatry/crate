@@ -65,6 +65,7 @@ with open(os.path.join(THIS_DIR, "README.rst"), encoding="utf-8") as f:
 
 # Package dependencies
 INSTALL_REQUIRES = [
+    "accelerate==1.16.0",  # GPU acceleration (LLMs)
     "amqp==5.3.1",  # amqp is used by Celery
     "appdirs==1.4.4",  # where to store some temporary data
     "arrow==0.15.7",  # [pin exact version from cardinal_pythonlib]
@@ -106,6 +107,7 @@ INSTALL_REQUIRES = [
     "openpyxl==3.0.7",  # read Excel (slower?)
     "ordered-set==4.1.0",  # ordered sets; search for ordered_set
     "pandas==2.3.3",  # freeze dependency; 2.1.0 not installing cleanly under Ubuntu 24.04  # noqa: E501
+    "peft==0.22.0",  # parameter-efficient fine tuning (for LLMs)
     "pendulum==3.3.0",  # dates/times
     "Pillow==13.0.0",  # image processing; import as PIL (Python Imaging Library)  # noqa: E501
     "prettytable==3.2.0",  # pretty formating of text-based tables
@@ -127,6 +129,9 @@ INSTALL_REQUIRES = [
     "sqlparse==0.6.0",  # [pin exact version from cardinal_pythonlib]
     "tinycss2==1.5.1",  # Weasyprint dependency
     "tinyhtml5==2.1.0",  # Weasyprint dependency
+    "tomli==2.5.0",  # TOML parser
+    "torch==2.15.0",  # PyTorch, for neural networks via CUDA (LLMs)
+    "transformers==5.26.0",  # Hugging Face's Transformers (LLMs)
     "unidecode==1.1.1",  # for removing accents
     "weasyprint==70.0",  # HTML to PDF
     "webencodings==0.5.1",  # Weasyprint dependency

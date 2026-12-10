@@ -1,0 +1,30 @@
+
+# =============================================================================
+# Mood
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Hopelessness
+# -----------------------------------------------------------------------------
+
+[hopelessness_v1]
+
+type = "noul"
+instructions = "Is hopelessness reported in the state?"
+
+# -----------------------------------------------------------------------------
+# Mood classifier
+# -----------------------------------------------------------------------------
+
+[mood_classifier_v1]
+
+type = "choice"
+instructions = "What mood state is described?"
+
+[mood_classifier_v1.criteria]
+
+euthymic = "A normal mood state is reported."
+elated = "Elation, hypomania, or mania is reported."
+depressed = "Low mood or depression is reported."
+unknown = "Mood state is not described."
+other = "Another mood state is reported."

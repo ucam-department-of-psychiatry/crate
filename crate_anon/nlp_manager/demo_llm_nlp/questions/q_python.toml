@@ -1,0 +1,14 @@
+
+# =============================================================================
+# Python
+# =============================================================================
+
+[python_skill_v1]
+
+type = "score"
+instructions = "How much Python experience does the candidate have?"
+criteria = [
+    "Little or no experience in Python.",
+    "Regular use for simple projects.",
+    "Experienced Python developer.",
+]

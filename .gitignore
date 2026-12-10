@@ -12,10 +12,12 @@ __pycache__/
 # http://stackoverflow.com/questions/3719243/recommended-gitignore-file-for-python-projects
 
 crate_anon.egg-info/
+built_packages/
 dist/
 
-# PyCharm
+# PyCharm, VSCode
 .idea/*
+.vscode/
 
 # Temporary files
 *~
