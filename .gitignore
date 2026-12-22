@@ -14,8 +14,9 @@ __pycache__/
 crate_anon.egg-info/
 dist/
 
-# PyCharm
+# PyCharm, VSCode
 .idea/*
+.vscode/*
 
 # Temporary files
 *~
