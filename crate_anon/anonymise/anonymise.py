@@ -205,6 +205,10 @@ def delete_dest_rows_with_no_src_row(
       query. This crashes the MySQL connection, etc.
     - Therefore, we need a temporary table in the destination.
 
+    If the declared source PK column is not unique, duplicate values are
+    skipped when populating the temporary table (the table's primary key
+    requires unique values).
+
     Args:
         srcdbname: name (as per the data dictionary) of the source database
         src_table: name of the source table
@@ -263,7 +267,9 @@ def delete_dest_rows_with_no_src_row(
         destsession.execute(temptable.insert(), records_)
 
     i = 0
+    n_duplicates = 0
     records = []  # type: List[Dict[str, Any]]
+    seen_pks = set()
     for pk in gen_pks(srcdbname, src_table, pkddr.src_field):
         i += 1
         if report_every and i % report_every == 0:
@@ -272,12 +278,22 @@ def delete_dest_rows_with_no_src_row(
             pk = config.encrypt_primary_pid(pk)
         elif pkddr.master_pid:
             pk = config.encrypt_master_pid(pk)
+        if pk in seen_pks:
+            n_duplicates += 1
+            continue
+        seen_pks.add(pk)
         records.append({pkfield: pk})
-        if i % chunksize == 0:
+        if len(records) >= chunksize:
             insert(records)
             records = []  # type: List[Dict[str: Any]]
     if records:  # remainder
         insert(records)
+    if n_duplicates:
+        log.warning(
+            f"Skipping {n_duplicates} duplicate source PK value(s) for "
+            f"{srcdbname}.{src_table}.{pkddr.src_field} "
+            "(non-unique primary key?)"
+        )
     commit_destdb()
 
     # 4. Index -- no, hang on, it's a primary key already

@@ -49,12 +49,18 @@ from sqlalchemy import (
     DateTime,
     inspect,
     Integer,
+    MetaData,
     String,
+    Table,
     Text,
 )
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+from sqlalchemy.sql import select
 
 from crate_anon.anonymise.anonymise import (
     create_indexes,
+    delete_dest_rows_with_no_src_row,
     gen_opt_out_pids_from_database,
     process_patient_tables,
     process_table,
@@ -68,6 +74,7 @@ from crate_anon.anonymise.ddr import DataDictionaryRow
 from crate_anon.anonymise.tests.factories import PatientInfoFactory
 from crate_anon.testing import AnonTestBase, SourceTestBase
 from crate_anon.testing.classes import (
+    CrateTestCase,
     DatabaseTestCase,
     SlowSecretDatabaseTestCase,
 )
@@ -863,6 +870,105 @@ class ProcessPatientTablesPKTests(DatabaseTestCase, AnonymiseTestMixin):
             )
 
         self.assertEqual(self.anon_dbsession.query(TestAnonRecord).count(), 1)
+
+
+class DeleteDestRowsWithNoSrcRowTests(CrateTestCase):
+    def setUp(self) -> None:
+        self.engine = create_engine(
+            "sqlite://", poolclass=StaticPool, future=True
+        )
+        self.metadata = MetaData()
+        self.source_table = Table(
+            "source_record",
+            self.metadata,
+            Column("pk_id", Integer, primary_key=True),
+            Column("src_identifier", Integer, nullable=False),
+        )
+        self.dest_table = Table(
+            "dest_record",
+            self.metadata,
+            Column("dest_identifier", Integer, primary_key=True),
+        )
+        self.metadata.create_all(self.engine)
+        self.source_session = Session(self.engine)
+        self.dest_session = Session(self.engine)
+
+        self.mock_pk_ddr = mock.Mock(
+            src_field="src_identifier",
+            dest_field="dest_identifier",
+            dest_sqla_coltype=Integer,
+            addition_only=False,
+            primary_pid=False,
+            master_pid=False,
+        )
+        self.mock_dd = mock.Mock(
+            has_active_destination=mock.Mock(return_value=True),
+            get_dest_table_for_src_db_table=mock.Mock(
+                return_value="dest_record"
+            ),
+            get_dest_sqla_table=mock.Mock(return_value=self.dest_table),
+            get_pk_ddr=mock.Mock(return_value=self.mock_pk_ddr),
+        )
+
+    def tearDown(self) -> None:
+        self.source_session.close()
+        self.dest_session.close()
+        self.engine.dispose()
+
+    def test_duplicate_source_pk_skipped(self) -> None:
+        # The source PK column (src_identifier) is not unique in the source
+        # table, but the temporary table's primary key requires unique values.
+        with self.engine.begin() as conn:
+            conn.execute(
+                self.source_table.insert(),
+                [
+                    {"pk_id": 1, "src_identifier": 1234},
+                    {"pk_id": 2, "src_identifier": 1234},
+                    {"pk_id": 3, "src_identifier": 5678},
+                ],
+            )
+            conn.execute(
+                self.dest_table.insert(),
+                [
+                    {"dest_identifier": 1234},
+                    {"dest_identifier": 5678},
+                    {"dest_identifier": 9999},
+                ],
+            )
+
+        mock_sourcedb = mock.Mock(
+            session=self.source_session, metadata=self.metadata
+        )
+        mock_destdb = mock.Mock(
+            session=self.dest_session, engine=self.engine, name="destdb"
+        )
+
+        with mock.patch.multiple(
+            "crate_anon.anonymise.anonymise.config",
+            dd=self.mock_dd,
+            sources={"source": mock_sourcedb},
+            destdb=mock_destdb,
+            temporary_tablename="_crate_temp_table",
+            commit_dest_db=mock.Mock(),
+        ):
+            with self.assertLogs(level=logging.WARNING) as logging_cm:
+                delete_dest_rows_with_no_src_row("source", "source_record")
+
+        self.assert_logged(
+            "crate_anon.anonymise.anonymise",
+            logging.WARNING,
+            "Skipping 1 duplicate source PK value(s)",
+            logging_cm,
+        )
+
+        with self.engine.connect() as conn:
+            found = {
+                row[0]
+                for row in conn.execute(
+                    select(self.dest_table.c.dest_identifier)
+                )
+            }
+        self.assertEqual(found, {1234, 5678})
 
 
 class ProcessTableTests(DatabaseTestCase, AnonymiseTestMixin):
